@@ -11,7 +11,7 @@ for (const service of Object.keys(m.SERVICE_PRESETS)) {
     { revisions: 5 },
   ])
     a.ok(m.estimate({ ...d, ...change }).recommended > base.recommended);
-  const x = { ...d, extraB: 2, revisions: 3, budget: base.recommended };
+  const x = { ...d,strategy:"scope", extraB: 2, revisions: 3, budget: base.recommended };
   const n = m.offer(x).maxHours;
   if (n) a.ok(m.estimate({ ...x, hours: n }).recommended);
   a.equal(m.estimate({ ...x, hours: n + 0.01 }).recommended, null);

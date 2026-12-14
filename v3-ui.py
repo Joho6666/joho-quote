@@ -2,7 +2,7 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 import tempfile,zipfile
 with tempfile.TemporaryDirectory() as folder,sync_playwright() as pw:
- z=zipfile.ZipFile('joho-quote/joho-quote-3.0.1.cindy');z.extractall(folder)
+ z=zipfile.ZipFile('joho-quote/joho-quote-4.0.0.cindy');z.extractall(folder)
  b=pw.chromium.launch(channel='chrome');p=b.new_page(viewport={'width':320,'height':800});p.set_default_timeout(2500);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  p.goto(Path(folder,'quote.html').as_uri());p.select_option('#service','视频制作');print(p.inner_text("#amount"),p.inner_text("#reason"))
  assert p.inner_text('#amount')=='¥2,467';p.fill('#revisions','5');print(p.inner_text("#amount"),p.inner_text("#reason"))

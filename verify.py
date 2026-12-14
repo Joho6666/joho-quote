@@ -2,7 +2,7 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 import zipfile,json,tempfile
 with tempfile.TemporaryDirectory() as folder,sync_playwright() as pw:
- z=zipfile.ZipFile('joho-quote/joho-quote-3.0.1.cindy');assert z.testzip()==None;z.extractall(folder);print('Package',z.namelist());assert json.loads(z.read('ghost.json'))['version']=='3.0.1'
+ z=zipfile.ZipFile('joho-quote/joho-quote-4.0.0.cindy');assert z.testzip()==None;z.extractall(folder);print('Package',z.namelist());assert json.loads(z.read('ghost.json'))['version']=='4.0.0'
  for path in z.namelist():
   if path.endswith(('.js','.html','.css')):assert z.read(path)==Path('joho-quote',path).read_bytes()
  b=pw.chromium.launch(channel='chrome');
