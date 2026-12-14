@@ -1,0 +1,336 @@
+{
+  "schemaVersion": 3,
+  "minCindyVersion": "0.1.174",
+  "id": "joho-quote",
+  "name": "报价与销售财务",
+  "description": "项目报价、联网行情核对、活动折扣、销售跟进与财务统计。",
+  "whenToUse": "论文辅导、毕设、小结、小程序、销售系统、工作流、视频制作或电路仿真接单，测算成本利润、促销折扣、首尾款和销售话术。 查询公开行情、从 Web Search 导入可核查的挂牌样本。",
+  "version": "3.0.1",
+  "kind": "chip",
+  "entry": "main.js",
+  "tools": [
+    {
+      "name": "estimate",
+      "description": "按服务模板或项目名、工时和时薪试算，返回内部成本和客户话术。折扣填减免百分数，活动与手动优惠取较大值。 工时含首轮修改。增量按模板以外的额外数量计算。返回套餐试算及预算工时上限。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 240,
+            "description": "项目"
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 240,
+            "description": "地区"
+          },
+          "customer": {
+            "type": "string",
+            "maxLength": 240,
+            "description": "客群"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 240,
+            "description": "可比样本日期与来源说明"
+          },
+          "scope": {
+            "type": "string",
+            "maxLength": 240,
+            "description": "客户可见交付范围"
+          },
+          "hours": {
+            "type": "number",
+            "minimum": 0,
+            "description": "基准小时"
+          },
+          "rate": {
+            "type": "number",
+            "minimum": 0,
+            "description": "时薪"
+          },
+          "factor": {
+            "type": "number",
+            "minimum": 0,
+            "description": "难度倍数，默认1"
+          },
+          "risk": {
+            "type": "number",
+            "minimum": 0,
+            "description": "风险百分数，默认10"
+          },
+          "fee": {
+            "type": "number",
+            "minimum": 0,
+            "description": "抽成百分数"
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "description": "额外费用"
+          },
+          "low": {
+            "type": "number",
+            "minimum": 0,
+            "description": "同类行情下限"
+          },
+          "high": {
+            "type": "number",
+            "minimum": 0,
+            "description": "同类行情上限"
+          },
+          "budget": {
+            "type": "number",
+            "minimum": 0,
+            "description": "预算"
+          },
+          "service": {
+            "type": "string",
+            "description": "可选模板，省略时提供 title hours rate",
+            "enum": [
+              "论文辅导",
+              "毕设调试",
+              "小结/课程作业",
+              "工作流开发",
+              "视频制作",
+              "电路仿真",
+              "小程序开发",
+              "销售系统开发",
+              "软件开发",
+              "Agent 搭建",
+              "Skill 定制"
+            ]
+          },
+          "discount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "额外折扣百分数"
+          },
+          "promotion": {
+            "type": "string",
+            "enum": [
+              "none",
+              "new",
+              "bundle",
+              "seasonal",
+              "repeat"
+            ],
+            "description": "确认符合条件后选择，新客减5%、组合减8%、限时减10%、复购减6%"
+          },
+          "rush": {
+            "type": "number",
+            "minimum": 0,
+            "description": "加急溢价百分数"
+          },
+          "deposit": {
+            "type": "number",
+            "minimum": 0,
+            "description": "订金比例百分数"
+          },
+          "revisions": {
+            "type": "number",
+            "minimum": 0,
+            "description": "包含修改或答疑轮次"
+          },
+          "tax": {
+            "type": "number",
+            "minimum": 0,
+            "description": "按成交总额预估的有效税负百分数"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "交付天数"
+          },
+          "end": {
+            "type": "string",
+            "description": "限时活动截止日期 YYYY-MM-DD"
+          },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "general",
+              "student_direct",
+              "individual",
+              "small_team",
+              "business",
+              "intermediary"
+            ],
+            "description": "通用、学生直客、个人、中小团队、企业、中介"
+          },
+          "commission": {
+            "type": "number",
+            "minimum": 0,
+            "description": "渠道佣金百分数，不含平台费用"
+          },
+          "validDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "报价有效天数"
+          },
+          "marketResults": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "可选，原样导入本次 Web Search 的公开搜索结果，仅供报价页人工核对。",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "published_date": {
+                  "type": "string",
+                  "description": "原文发布日期 YYYY-MM-DD，未知请留空"
+                }
+              },
+              "required": [
+                "url",
+                "title"
+              ]
+            }
+          },
+          "extraA": {
+            "type": "number",
+            "minimum": 0,
+            "description": "新增量 A：论文千字、毕设模块、小结千字、工作流节点、视频分钟、电路元件、小程序页面、销售系统流程、软件模块、Agent 知识库、Skill 规则"
+          },
+          "extraB": {
+            "type": "number",
+            "minimum": 0,
+            "description": "新增量 B：论文统计、毕设环境、小结图表、工作流接口、视频镜头、电路扫描组、小程序接口、销售系统接口、软件接口、Agent 工具、Skill 脚本"
+          },
+          "extraC": {
+            "type": "number",
+            "minimum": 0,
+            "description": "新增量 C：论文深改章节、毕设联调、资料组、工作流异常分支、特效镜头、电路波形、小程序部署、销售报表、软件部署、评测组或测试组"
+          },
+          "revisionHours": {
+            "type": "number",
+            "minimum": 0,
+            "description": "首轮以外每轮小时数，填 0 表示已计入基准工时"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "market_search",
+      "description": "按服务类型查询一次公开行情，可能计费。返回未核实的网页摘要并暂存到报价页，不自动改价。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "可选模板，省略时提供 title hours rate",
+            "enum": [
+              "论文辅导",
+              "毕设调试",
+              "小结/课程作业",
+              "工作流开发",
+              "视频制作",
+              "电路仿真",
+              "小程序开发",
+              "销售系统开发",
+              "软件开发",
+              "Agent 搭建",
+              "Skill 定制"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "tikhub",
+              "brave",
+              "tavily"
+            ]
+          }
+        },
+        "required": [
+          "service",
+          "provider"
+        ]
+      }
+    },
+    {
+      "name": "tikhub_status",
+      "description": "检查本机报价专用 TikHub 凭证，无网络请求。",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "mainView": {
+    "title": "报价与销售财务",
+    "icon": "chart-column",
+    "html": "quote.html",
+    "open": "sidebar",
+    "side": "right"
+  },
+  "command": "报价",
+  "releaseNotes": "复用 Mac 项目报价专用 TikHub 凭证，仅查询所选模板第一页。",
+  "icon": "assets/icon.png",
+  "settingsHtml": "settings.html",
+  "setup": {
+    "requires": []
+  },
+  "network": {
+    "hosts": [
+      "api.tikhub.io",
+      "api.search.brave.com",
+      "api.tavily.com"
+    ],
+    "secrets": [
+      {
+        "key": "tikhub",
+        "label": "TikHub API Key",
+        "source": "user",
+        "inject": {
+          "header": "Authorization",
+          "format": "Bearer {value}",
+          "hosts": [
+            "api.tikhub.io"
+          ]
+        }
+      },
+      {
+        "key": "brave",
+        "label": "Brave API Key",
+        "source": "user",
+        "inject": {
+          "header": "X-Subscription-Token",
+          "format": "{value}",
+          "hosts": [
+            "api.search.brave.com"
+          ]
+        }
+      },
+      {
+        "key": "tavily",
+        "label": "Tavily API Key",
+        "source": "user",
+        "inject": {
+          "header": "Authorization",
+          "format": "Bearer {value}",
+          "hosts": [
+            "api.tavily.com"
+          ]
+        }
+      }
+    ]
+  },
+  "node": {
+    "entry": "node/worker.cjs",
+    "protocol": "json-rpc-stdio",
+    "lifecycle": "on-demand",
+    "idleTimeoutSeconds": 30
+  }
+}

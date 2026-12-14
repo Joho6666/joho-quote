@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="stylesheet" href="style.css" /><title>报价与销售财务</title>
+  <body>
+    <main>
+      <header>
+        <div>
+          <small>工作室　 /　 CNY</small>
+          <h1>销售与财务</h1>
+        </div>
+        <nav>
+          <button id="incoming" hidden>导入聊天试算</button
+          ><button id="fresh">＋ 新报价</button>
+        </nav>
+      </header>
+      <nav id="tabs">
+        <button data-page="quote">项目报价</button
+        ><button data-page="pipeline">销售跟进</button
+        ><button data-page="finance">财务看板</button>
+      </nav>
+      <p id="notice" role="status"></p>
+      <article id="quote">
+        <div class="columns">
+          <section>
+            <h2>项目与交付</h2>
+            <div id="fields"></div>
+            <details id="market">
+              <summary>联网行情 · 核对公开报价</summary>
+              <label
+                >发布日期<select id="age">
+                  <option value="30">近 30 天</option>
+                  <option value="90" selected>近 90 天</option>
+                  <option value="180">近 180 天</option>
+                </select></label
+              ><small
+                >无日期、未来、超期和偏离中位数超过 3
+                倍的报价不可勾选。切换时段后重新查看。</small
+              >
+              <p>
+                只查询所选模板的通用关键词，每次每个来源查一页，可能计费。自动查询在切换模板时触发，24
+                小时内复用同源结果。客户资料、成本和预算留在本机。
+              </p>
+              <label
+                >查询来源<select id="provider">
+                  <option value="tikhub">TikHub · 小红书</option>
+                  <option value="brave">Brave</option>
+                  <option value="tavily">Tavily</option>
+                  <option value="dual">TikHub + Tavily（两次请求）</option>
+                  <option value="web">聊天导入 · Web Search</option>
+                </select></label
+              >
+              <label
+                ><input
+                  type="checkbox"
+                  id="autoMarket"
+                />切换模板自动查（本次打开有效）</label
+              >
+              <button id="lookup">查看行情</button>
+              <button id="refresh">重新查询</button>
+              <p role="status" id="marketStatus"></p>
+              <div id="samples"></div>
+              <p>
+                按相同范围、币种和单位核对原文。只勾选近期人民币整单挂牌价，至少
+                3 个独立页面。摘要均未核实，预算、起步价和成交线索仅供阅读。
+              </p>
+              <button id="applyMarket" disabled>采用所选挂牌区间</button>
+            </details>
+          </section>
+          <aside>
+            <section id="summary">
+              <small>建议成交价 · 人民币</small><strong id="amount"></strong>
+              <div id="reason" role="status"></div>
+              <div id="tiers"></div>
+              <div id="details"></div>
+              <button id="save" class="primary">保存至销售跟进</button>
+            </section>
+            <section>
+              <h2>客户报价</h2>
+              <textarea
+                id="out"
+                rows="8"
+                readonly
+                aria-label="客户报价"
+              ></textarea
+              ><button id="copy">复制报价</button>
+            </section>
+          </aside>
+        </div>
+      </article>
+      <article id="pipeline" hidden>
+        <section>
+          <h2>销售跟进 <small id="count"></small></h2>
+          <div id="history"></div>
+        </section>
+      </article>
+      <article id="finance" hidden>
+        <section>
+          <h2>经营复盘</h2>
+          <div class="edit">
+            <label
+              >周期<select id="period">
+                <option value="month">按月</option>
+                <option value="day">按日</option>
+                <option value="year">按年</option>
+                <option value="all">全部</option>
+              </select></label
+            ><label>日期<input type="date" id="asof" /></label
+            ><label
+              >当月净收目标 ¥<input type="number" min="0" id="goal"
+            /></label>
+          </div>
+          <div id="review"></div>
+          <small
+            >按成交日归集订单当前累计金额，旧单缺成交日时用报价日。未成交按报价日。净收为累计收款扣退款，不按每次收款日期拆分。有效时薪只用已登记工时的成交单，按净收入扣费用及直接成本后除以实际小时。</small
+          >
+        </section>
+        <section>
+          <h2>全部记录 · 人民币</h2>
+          <div id="stats"></div>
+          <p>
+            转化率按成交笔数占全部已保存报价计算。实际工时填报后，人工按实际小时乘内部时薪重算。利润扣除人工、直接费用及估算税费和抽成，未填工时沿用报价成本。
+          </p>
+          <button id="export">导出 CSV</button>
+          <button id="showcsv">查看并复制 CSV</button
+          ><textarea
+            id="csv"
+            hidden
+            readonly
+            rows="6"
+            aria-label="财务明细"
+          ></textarea>
+        </section>
+        <section>
+          <h2>按业务</h2>
+          <div id="services"></div>
+          <h2>按报价优惠</h2>
+          <div id="campaigns"></div>
+        </section>
+      </article>
+      <footer>仅保存在本机 · 客户信息与财务明细请妥善保管</footer>
+    </main>
+    <script src="main.js"></script>
+    <script src="market-ui.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>
