@@ -18,6 +18,7 @@ function show(id) {
   for (const x of $("tabs").children)
     x.setAttribute("aria-pressed", x.dataset.page === id);
   note("");
+  if (id === "book" && typeof drawDesk === "function") drawDesk();
   window.scrollTo(0, 0);
 }
 for (const x of $("tabs").children) x.onclick = () => show(x.dataset.page);
@@ -49,7 +50,9 @@ const labels = {
   end: "活动截止日",
   discount: "手动减免 %",
   deposit: "预付比例 %",
-  budget: "预算上限 ¥",
+  strategy: "报价策略",
+  budget: "客户预算 ¥",
+  packageFloor: "套餐底价 ¥",
   low: "参考下限 ¥",
   high: "参考上限 ¥",
   source: "参考来源与日期",
@@ -76,7 +79,7 @@ for (const [k, label] of Object.entries(labels)) {
     ).className = "wide";
   const l = el("label", label, area),
     x = el(
-      ["service", "promotion", "customerType"].includes(k)
+      ["service", "promotion", "customerType", "strategy"].includes(k)
         ? "select"
         : k === "scope"
           ? "textarea"
@@ -97,7 +100,15 @@ for (const [k, label] of Object.entries(labels)) {
     ].includes(k)
   )
     l.className = "wide";
-  if (k === "customerType") {
+  if (k === "strategy") {
+    l.className = "wide";
+    for (const [v, t] of Object.entries({
+      profit: "利润优先 · 保留报价并提示差额",
+      close: "成交优先 · 允许预算内让利",
+      scope: "预算优先 · 超预算先缩范围",
+    }))
+      el("option", t, x).value = v;
+  } else if (k === "customerType") {
     for (const [id, c] of Object.entries(CUSTOMER_TYPES))
       el(
         "option",
@@ -149,7 +160,7 @@ try {
     if (!v.d.title || !Number.isFinite(v.r.total)) throw Error();
     const x = { ...v, d: migrate({ ...v.d, schema: v.schema }), schema: 22 };
     ledger(x);
-    return x;
+    return Biz.identify(x);
   });
 } catch {
   locked = true;
@@ -175,6 +186,9 @@ function persist(next) {
 }
 function fill(v) {
   resetMarket();
+  $("revision").textContent = editing
+    ? "正在修订商机 " + editing.slice(0, 8)
+    : "";
   marketEvidence = v.evidence || [];
   const w = workload(v.service);
   ["extraA", "extraB", "extraC"].forEach(
@@ -203,7 +217,7 @@ function render() {
   for (const id of ["tiers", "details", "cal"]) $(id).replaceChildren();
   $("amount").textContent = "—";
   $("out").value = "";
-  $("copy").disabled = $("save").disabled = true;
+  $("pdf").disabled = $("copy").disabled = $("save").disabled = true;
   $("save").textContent = "保存至销售跟进";
   $("end").parentNode.hidden = $("promotion").value !== "seasonal";
   try {
@@ -295,7 +309,7 @@ function render() {
     if (r.recommended) {
       current = { d, r, evidence: marketEvidence };
       $("out").value = salesCopy(d, r);
-      $("copy").disabled = false;
+      $("pdf").disabled = $("copy").disabled = false;
       $("save").disabled = locked;
     }
   } catch (e) {
@@ -338,6 +352,7 @@ area.onchange = (e) => {
 };
 $("fresh").onclick = () => {
   show("quote");
+  editing = null;
   fill({});
 };
 $("save").onclick = () => {
@@ -356,13 +371,7 @@ $("save").onclick = () => {
     render();
     return;
   }
-  if (
-    current &&
-    persist([
-      { ...current, schema: 22, date: today(), stage: "已报价" },
-      ...rows,
-    ])
-  ) {
+  if (current && saveQuote(current)) {
     $("save").disabled = true;
     $("save").textContent = "已保存";
     show("pipeline");
@@ -398,6 +407,7 @@ $("copy").onclick = () => {
 };
 function historyView() {
   if (current) render();
+  drawDesk();
   const box = $("history");
   box.replaceChildren();
   $("count").textContent = rows.length + " 份";
@@ -409,6 +419,7 @@ function historyView() {
       stage = f.deal ? "已成交" : v.stage || "已报价";
     btn(row, v.d.title + " ↗", () => {
       show("quote");
+      editing = null;
       fill({ ...v.d, evidence: v.evidence });
       note("已载入副本，保存会新增一份报价。");
     });
@@ -424,6 +435,7 @@ function historyView() {
         .join(" · "),
       row,
     );
+    dealTools(row, v, i);
     if (v.next && v.next <= today() && stage !== "已失单" && (!f.deal || f.due))
       el("b", "待跟进 " + v.next, row).className = "warn";
     if (f.deal)
@@ -460,13 +472,16 @@ function historyView() {
       refund: "已退金额 ¥",
       bad: "核销坏账 ¥",
       lost: "失单原因",
+      dueDate: "应收截止日",
+      intent: "购买意向（高、中、低）",
     })) {
       const l = el("label", t, form),
         x = (controls[k] = el(k === "stage" ? "select" : "input", "", l));
       if (k === "stage")
         for (const z of ["已报价", "洽谈中", "已成交", "已失单"])
           el("option", z, x);
-      else if (k === "next" || k === "closedDate") x.type = "date";
+      else if (k === "next" || k === "closedDate" || k === "dueDate")
+        x.type = "date";
       else if (
         [
           "deal",
@@ -514,7 +529,10 @@ function historyView() {
           u.stage = "已成交";
           if (!u.closedDate && !f.deal) u.closedDate = today();
         } else u.closedDate = "";
-        persist(rows.map((y, j) => (i === j ? u : y)));
+        const updated = Biz.reconcile(v, u, today());
+        if (Biz.totals(v.events).spent > Number(u.spent || 0))
+          throw Error("其他支出不能低于已记录的项目付款");
+        persist(rows.map((y, j) => (i === j ? updated : y)));
       } catch (e) {
         err.textContent = e.message;
       }
@@ -554,9 +572,9 @@ function historyView() {
   $("csv").hidden = true;
   $("csv").value = "";
   for (const [k, t] of Object.entries({
-    quotes: "报价数",
+    quotes: "商机数",
     closed: "成交数",
-    conversion: "转化率",
+    conversion: "商机转化率",
     avgDeal: "客单价",
     revenue: "成交额",
     paid: "净收款",
@@ -626,6 +644,7 @@ $("incoming").onclick = () => {
   try {
     const d = migrate(JSON.parse(localStorage.getItem("incoming")));
     show("quote");
+    editing = null;
     fill(d);
   } catch {
     note("聊天记录无法读取");
@@ -645,6 +664,7 @@ $("goal").onchange = () => {
 window.addEventListener("storage", check);
 window.addEventListener("focus", check);
 check();
+initDesk();
 historyView();
 fill({});
 bindMarket();

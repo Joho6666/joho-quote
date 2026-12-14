@@ -330,3 +330,4 @@ details {
 input[type="date"] {
   min-width: 0;
 }
+#tabs{grid-template-columns:repeat(4,minmax(0,1fr))}#tabs button{font-size:12px;min-width:0}.widePane{display:block;width:100%;margin:8px 0}#history .widePane input{width:100%}#book section,#remind{overflow-wrap:anywhere}#book button,#book input,#offers button,#pdf,#parse{margin-top:8px}#quote details{margin-bottom:15px}#revision{color:var(--green)}@media(max-width:410px){#tabs{grid-template-columns:1fr 1fr}}

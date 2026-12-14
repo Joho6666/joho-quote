@@ -19,13 +19,25 @@
       <nav id="tabs">
         <button data-page="quote">项目报价</button
         ><button data-page="pipeline">销售跟进</button
-        ><button data-page="finance">财务看板</button>
+        ><button data-page="finance">财务看板</button
+        ><button data-page="book">资金与备份</button>
       </nav>
       <p id="notice" role="status"></p>
       <article id="quote">
         <div class="columns">
           <section>
             <h2>项目与交付</h2>
+            <details open>
+              <summary>粘贴需求，生成试算</summary>
+              <textarea
+                id="brief"
+                placeholder="视频剪辑，预算 3000 元，修改 2 次，5 天交付"
+              ></textarea
+              ><small
+                >本机识别业务、预算、修改轮次、交付天数与明确标注的工时。生成新单后请核对范围。</small
+              ><button id="parse">生成新单</button>
+            </details>
+            <p id="revision"></p>
             <div id="fields"></div>
             <details id="market">
               <summary>联网行情 · 核对公开报价</summary>
@@ -45,6 +57,8 @@
               </p>
               <label
                 >查询来源<select id="provider">
+                  <option value="bili">TikHub · B站</option>
+                  <option value="douyin">TikHub · 抖音</option>
                   <option value="tikhub">TikHub · 小红书</option>
                   <option value="brave">Brave</option>
                   <option value="tavily">Tavily</option>
@@ -86,11 +100,13 @@
                 aria-label="客户报价"
               ></textarea
               ><button id="copy">复制报价</button>
+              <button id="pdf">客户 PDF</button>
             </section>
           </aside>
         </div>
       </article>
       <article id="pipeline" hidden>
+        <section id="remind"></section>
         <section>
           <h2>销售跟进 <small id="count"></small></h2>
           <div id="history"></div>
@@ -121,7 +137,7 @@
           <h2>全部记录 · 人民币</h2>
           <div id="stats"></div>
           <p>
-            转化率按成交笔数占全部已保存报价计算。实际工时填报后，人工按实际小时乘内部时薪重算。利润扣除人工、直接费用及估算税费和抽成，未填工时沿用报价成本。
+            商机转化率按成交笔数占全部商机计算，同一商机修订不重复计入。实际工时填报后，人工按实际小时乘内部时薪重算。利润扣除人工、直接费用及估算税费和抽成，未填工时沿用报价成本。
           </p>
           <button id="export">导出 CSV</button>
           <button id="showcsv">查看并复制 CSV</button
@@ -140,10 +156,62 @@
           <div id="campaigns"></div>
         </section>
       </article>
+      <article id="book" hidden>
+        <section>
+          <h2>现金流与应收</h2>
+          <label>按月查看<input id="month" type="month" /></label>
+          <div id="flow"></div>
+          <p>
+            按实际登记日期汇总。旧单无日期的收支不计入现金流。订单利润另按成交日归集，现金流不含未登记的税费、人工及预估支出。预测仅含未来
+            30 天有到期日的应收。
+          </p>
+        </section>
+        <section>
+          <h2>工作室支出</h2>
+          <label>日期<input type="date" id="expenseDay" /></label
+          ><label
+            >用途<input
+              id="expenseMemo"
+              placeholder="模型订阅、房租、服务器月费" /></label
+          ><label
+            >金额 ¥<input
+              id="expenseAmount"
+              type="number"
+              min="0.01"
+              step="0.01"
+          /></label>
+          <p>只登记未计入订单的费用，按实际支付日期扣减当月利润。</p>
+          <button id="pay">登记支出</button>
+          <div id="expenses"></div>
+        </section>
+        <section>
+          <h2>客户累计贡献</h2>
+          <div id="clients"></div>
+        </section>
+        <section>
+          <h2>本机备份</h2>
+          <p>
+            包含客户、报价版本、账目和月目标，不含 API
+            凭证。文件未加密，请妥善保管。
+          </p>
+          <button id="backup">下载 JSON</button>
+          <button id="backupText">复制备份</button
+          ><input type="file" accept=".json" id="file" /><textarea
+            id="restoreText"
+            placeholder="也可在这里粘贴备份 JSON"
+          ></textarea
+          ><button id="preview">校验并预览</button>
+          <p id="restoreInfo"></p>
+          <button id="restore" hidden>确认替换本机数据</button>
+          <button id="undo">恢复上次导入前的数据</button>
+        </section>
+      </article>
       <footer>仅保存在本机 · 客户信息与财务明细请妥善保管</footer>
     </main>
     <script src="main.js"></script>
     <script src="market-ui.js"></script>
+    <script src="business.js"></script>
+    <script src="desk.js"></script>
     <script src="ui.js"></script>
   </body>
 </html>

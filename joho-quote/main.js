@@ -139,7 +139,7 @@ const defaults = {
   cost: 0,
   low: "",
   high: "",
-  budget: "",
+  budget: "",strategy:"profit",packageFloor:0,
   discount: 0,
   promotion: "none",
   rush: 0,
@@ -201,7 +201,7 @@ function normalize(input = {}) {
         "service",
         "scope",
         "customer",
-        "customerType",
+        "customerType","strategy",
         "region",
         "source",
         "promotion",
@@ -245,6 +245,7 @@ function normalize(input = {}) {
     throw Error("轮次和交付天数请填整数，交付至少 1 天");
   if (round(d.tax + d.fee + d.commission) >= 65)
     throw Error("抽成、佣金与税负合计需低于 65%");
+  if(!["profit","close","scope"].includes(d.strategy))throw Error("未知报价策略");
   if (!own(CUSTOMER_TYPES, d.customerType)) throw Error("请选择有效客户类型");
   if (!Number.isInteger(d.validDays) || d.validDays < 1)
     throw Error("报价有效期请填正整数天数");
@@ -285,9 +286,9 @@ function estimate(d) {
     competitive = price(10),
     standard = price(20),
     premium = price(35);
-  const list = Math.max(standard, Math.ceil(+d.low)),
+  const list = Math.max(standard, Math.ceil(+d.low),d.packageFloor||0),
     minSafe = Math.max(
-      competitive,
+      competitive,d.packageFloor||0,
       Math.ceil(+d.low),
       Math.ceil(
         (list * (100 - CUSTOMER_TYPES[d.customerType].discountCap)) / 100,
@@ -306,22 +307,22 @@ function estimate(d) {
     discounted = Math.ceil(
       (list * (10000 - Math.round(request * 100))) / 10000,
     );
-  const recommended =
-      cap < minSafe ? null : Math.max(minSafe, Math.min(cap, discounted)),
+  const target=Math.max(minSafe,discounted),overBudget=d.budget!==''&&target>+d.budget,marketConflict=d.high!==''&&target>+d.high;
+  const recommended = cap<minSafe||((marketConflict||d.strategy==='scope'&&overBudget)&&d.strategy!=='close')?null:d.strategy==='close'?Math.min(cap,target):target,
     ok = recommended !== null;
   const saved = ok ? list - recommended : 0,
     deposit = ok ? round((recommended * d.deposit) / 100) : null;
   const promotion = !saved
     ? "无优惠"
     : recommended < discounted
-      ? "预算协商"
+      ? (d.high!==""&&recommended===Math.floor(d.high)?"参考区间调整":"预算协商")
       : request > p.discount
         ? "单独优惠"
         : p.label;
   const reason = !ok
-    ? "预算或参考上限低于可接价，请检查客群折扣上限或缩减范围"
+    ? "当前范围超出预算或参考区间，请缩减范围后再报价"
     : [
-        Math.max(p.discount, d.discount) > profile.discountCap
+        overBudget&&d.strategy==="profit"?"超过预算 "+yuan(round(target-d.budget))+"，保留标准报价":"",Math.max(p.discount, d.discount) > profile.discountCap
           ? "客群减免上限 " + profile.discountCap + "%"
           : "",
         d.deposit < profile.minDeposit
@@ -334,7 +335,7 @@ function estimate(d) {
         .filter(Boolean)
         .join(" · ");
   return {
-    extraHours,
+    overBudget,extraHours,
     totalHours,
     labor,
     rush,
@@ -394,8 +395,7 @@ function salesCopy(d, r) {
     .join("\n");
 }
 function offer(d) {
-  const w = workload(d.service),
-    options = [];
+  const w = workload(d.service), options = [],standardQuote=estimate(d),anchor=standardQuote.recommended||Math.max(standardQuote.discounted,standardQuote.minSafe);
   for (const [name, change] of [
     [
       "基础",
@@ -419,12 +419,14 @@ function offer(d) {
       if (next.hours <= 0 || next.hours === d.hours) continue;
     }
     if (name !== "标准") {
-      Object.assign(next, { low: "", high: "", source: "" });
+      Object.assign(next, { low: "", high: "", source: "",packageFloor:0 });
+      if(name==='增值')next.packageFloor=anchor+Math.max(1,estimate({...next,budget:''}).standard-standardQuote.standard);
       if (next.promotion === "bundle") next.promotion = "none";
     }
     try {
       const input = normalize(next),
         r = estimate(input);
+      if(name==="基础"&&r.recommended!==null&&r.recommended>=anchor)continue;
       options.push({
         name,
         input,
@@ -443,7 +445,7 @@ function offer(d) {
       let pass = false;
       try {
         pass =
-          estimate({ ...d, hours: mid / 100, low: "", high: "" })
+          estimate({ ...d,strategy:d.strategy==="close"?"close":"scope", hours: mid / 100, low: "", high: "" })
             .recommended !== null;
       } catch {}
       if (pass) lo = mid;
@@ -760,6 +762,8 @@ function sampleItems(raw, provider) {
           ? "https://www.xiaohongshu.com/explore/" + id
           : ""
         : x.url;
+    if(provider==='bili'&&/^BV[a-zA-Z0-9]{10}$/.test(x.bvid))url='https://www.bilibili.com/video/'+x.bvid;
+    if(provider==='douyin'&&/^\d{15,22}$/.test(x.aweme_id))url='https://www.douyin.com/video/'+x.aweme_id;
     if (url) {
       try {
         const u = new URL(url);
@@ -819,7 +823,7 @@ function sampleItems(raw, provider) {
                     ? "挂牌候选"
                     : "金额待核";
         let date =
-          x.publish_time ||
+          x.pubdate||x.create_time||x.publish_time ||
           x.time ||
           x.published_date ||
           x.page_age ||
@@ -839,7 +843,7 @@ function sampleItems(raw, provider) {
         });
       }
     }
-    if (provider === "tikhub")
+    if (["bili","douyin","tikhub"].includes(provider))
       Object.values(x).forEach((y) => visit(y, depth + 1));
   }
   visit(raw);
@@ -875,15 +879,15 @@ async function localTik(action, service, callId) {
 async function marketSearch(service, provider, callId) {
   if (
     !own(SERVICE_PRESETS, service) ||
-    !["brave", "tavily", "tikhub"].includes(provider)
+    !["brave", "tavily", "tikhub","bili","douyin"].includes(provider)
   )
     throw Error("请选择模板和来源");
   if (
-    provider === "tikhub" &&
+    ["tikhub","bili","douyin"].includes(provider) &&
     typeof cindy.node?.request === "function" &&
     localStorage.getItem("tikMode") !== "vault"
   ) {
-    const res = await localTik("search", service, callId);
+    const res = await localTik(provider==="tikhub"?"search":provider, service, callId);
     if (res.error)
       return { service, provider, at: Date.now(), items: [], error: res.error };
     if (res.available) {
@@ -905,6 +909,8 @@ async function marketSearch(service, provider, callId) {
       "https://api.tikhub.io/api/v1/xiaohongshu/app_v2/search_notes?keyword=" +
       q +
       "&page=1";
+  else if(provider==='bili')opts.url='https://api.tikhub.io/api/v1/bilibili/web/fetch_general_search?keyword='+encodeURIComponent(service+'报价')+'&page=1&page_size=20&order=totalrank';
+  else if(provider==='douyin')Object.assign(opts,{url:'https://api.tikhub.io/api/v1/douyin/search/fetch_video_search_v5',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword:service+'报价',page:1,offset:0,search_id:'',backtrace:''})});
   else if (provider === "brave")
     opts.url =
       "https://api.search.brave.com/res/v1/web/search?q=" + q + "&count=10";
@@ -926,7 +932,7 @@ async function marketSearch(service, provider, callId) {
     throw Error("接口响应格式异常");
   }
   const raw =
-    provider === "tikhub"
+    ["bili","douyin","tikhub"].includes(provider)
       ? String(b.code ?? 200) === "200" && b.data
       : provider === "brave"
         ? b.web?.results

@@ -18,7 +18,7 @@ require("node:readline")
       );
     const service = req.params?.service,
       check = req.method === "tikhub/status";
-    if (!check && (req.method !== "tikhub/search" || !names.includes(service)))
+    if (!check && (!["tikhub/search","tikhub/bili","tikhub/douyin"].includes(req.method) || !names.includes(service)))
       return reply({ error: "请选择服务模板" });
     if (process.platform !== "darwin") return reply({ available: false });
     execFile(
@@ -27,7 +27,7 @@ require("node:readline")
         "-I",
         "-B",
         path.join(__dirname, "market.py"),
-        check ? "status" : "search",
+        req.method.split("/")[1],
         check ? "" : service,
       ],
       {
