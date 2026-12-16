@@ -364,6 +364,21 @@ function estimate(d) {
       : { charges: null, net: null, profit: null, margin: null }),
   };
 }
+function transparentCopy(d, r) {
+  if (r.recommended == null) return '';
+  // Split the rounded total without losing a cent across fee categories.
+  const platform = round(r.recommended * d.fee / 100);
+  const channels = round(r.recommended * round(d.fee + d.commission) / 100);
+  return [
+    salesCopy(d, r),
+    '费用明细（已含在总价内）',
+    '人工 ' + r.totalHours + ' 小时 × ' + yuan(d.rate) + '/小时 × 难度系数 ' + d.factor + ' = ' + yuan(r.labor),
+    '加急 ' + yuan(r.rush) + ' · 外付费用 ' + yuan(d.cost),
+    '风险预留（估算） ' + yuan(r.reserve),
+    '平台费 ' + yuan(platform) + ' · 渠道佣金 ' + yuan(round(channels - platform)) + ' · 预计税费 ' + yuan(round(r.charges - channels)),
+    '预计利润 ' + yuan(r.profit),
+  ].join('\n');
+}
 function salesCopy(d, r) {
   if (!r.recommended) return "";
   return [
@@ -679,6 +694,7 @@ if (typeof module !== "undefined")
     estimate,
     analyzeHistory,
     salesCopy,
+    transparentCopy,
     calibrate,
     ledger,
     csv,
@@ -722,10 +738,20 @@ if (
           },
         });
       }
-      const d = normalize(msg.args),
-        r = estimate(d);
-      if (msg.args.marketResults?.length && d.service)
-        cacheMarket(d.service, "web", msg.args.marketResults);
+      let d = normalize(msg.args);
+      let marketEvidence = [];
+      if (msg.args.marketResults?.length && d.service) {
+        const cached = cacheMarket(d.service, "web", msg.args.marketResults);
+        marketEvidence = cached.items;
+        const valid = screen(cached.items).filter((x) => !x.reason);
+        if (valid.length >= 3) {
+          const prices = valid.map((x) => x.price).sort((a, b) => a - b);
+          d.low = prices[Math.floor((prices.length - 1) * 0.25)];
+          d.high = prices[Math.ceil((prices.length - 1) * 0.75)];
+          d.source = d.source || "同行挂牌 " + valid.length + " 条 · Web Search · " + today();
+        }
+      }
+      const r = estimate(d);
       let imported = false;
       try {
         localStorage.setItem("incoming", JSON.stringify({ ...d, schema: 22 }));
@@ -739,7 +765,10 @@ if (
         service: d.service,
         inputs: d,
         options: offer(d),
+        marketEvidence,
+        marketRange: d.low !== '' && d.high !== '' ? { low: +d.low, high: +d.high } : null,
         salesCopy: salesCopy(d, r),
+        transparentCopy: transparentCopy(d, r),
         imported,
       };
     } catch (e) {
@@ -879,9 +908,16 @@ async function localTik(action, service, callId) {
 async function marketSearch(service, provider, callId) {
   if (
     !own(SERVICE_PRESETS, service) ||
-    !["brave", "tavily", "tikhub","bili","douyin"].includes(provider)
+    !["brave", "tavily", "tikhub","bili","douyin","web"].includes(provider)
   )
     throw Error("请选择模板和来源");
+  if (provider === "web") {
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem("market:" + service + ":web") || "null"); } catch {}
+    if (!cached?.items?.length)
+      throw Error("请先在聊天中联网搜索同行价格，再把结果作为 marketResults 导入报价插件");
+    return cached;
+  }
   if (
     ["tikhub","bili","douyin"].includes(provider) &&
     typeof cindy.node?.request === "function" &&

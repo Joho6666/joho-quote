@@ -3,15 +3,15 @@
   "minCindyVersion": "0.1.174",
   "id": "joho-quote",
   "name": "报价与销售财务",
-  "description": "项目报价、联网行情核对、活动折扣、销售跟进与财务统计。",
-  "whenToUse": "论文辅导、毕设、小结、小程序、销售系统、工作流、视频制作或电路仿真接单，测算成本利润、促销折扣、首尾款和销售话术。 查询公开行情、从 Web Search 导入可核查的挂牌样本。",
-  "version": "4.0.0",
+  "description": "项目报价、同行联网行情核对、活动折扣、销售跟进与财务统计。",
+  "whenToUse": "客户给需求要报价、比较同行价格或调整预算时，使用 quote-pricing 技能先联网查同类报价，再分档说明每项费用和差价。论文辅导、毕设、小结、小程序、销售系统、工作流、视频制作或电路仿真接单。报价前优先查询同行公开挂牌价格，保留来源、日期和未核验标记，再结合工时测算成本利润、促销折扣、首尾款和销售话术。",
+  "version": "4.3.0",
   "kind": "chip",
   "entry": "main.js",
   "tools": [
     {
       "name": "estimate",
-      "description": "按服务模板或项目名、工时和时薪试算，返回内部成本和客户话术。折扣填减免百分数，活动与手动优惠取较大值。 工时含首轮修改。增量按模板以外的额外数量计算。返回套餐试算及预算工时上限。",
+      "description": "先结合公开同行行情（marketResults）与服务范围，再按工时和时薪试算，返回行情来源、内部成本、价格区间和客户话术。没有可比行情时明确标注，不能把内部估算冒充市场价。折扣填减免百分数，活动与手动优惠取较大值。工时含首轮修改。 透明报价请使用 transparentCopy，逐项展开人工和外付用途。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -173,7 +173,7 @@
           "marketResults": {
             "type": "array",
             "maxItems": 10,
-            "description": "可选，原样导入本次 Web Search 的公开搜索结果，仅供报价页人工核对。",
+            "description": "仅传同口径独立整单挂牌的原始搜索结果。有效样本至少三条时自动使用四分位区间。",
             "items": {
               "type": "object",
               "properties": {
@@ -232,7 +232,7 @@
     },
     {
       "name": "market_search",
-      "description": "按服务类型查询一次公开行情，可能计费。返回未核实的网页摘要并暂存到报价页，不自动改价。 bili 为 TikHub B站，douyin 为抖音，tikhub 为小红书。",
+      "description": "按服务类型查询一次同行公开行情，可能计费。返回带来源、日期、价格线索和未核验标记的网页摘要，并暂存到报价页，不自动改价。若来源凭证不可用，应改用聊天中的 Web Search 导入结果。bili 为 TikHub B站，douyin 为抖音，tikhub 为小红书，web 为已导入的 Web Search 结果。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -259,6 +259,7 @@
               "tikhub",
               "brave",
               "tavily",
+              "web",
               "bili",
               "douyin"
             ]
@@ -287,7 +288,7 @@
     "side": "right"
   },
   "command": "报价",
-  "releaseNotes": "利润优先与套餐校验、需求解析、商机版本、客户报价单、独立流水、现金预测及备份恢复。新增 TikHub B站与抖音查询。",
+  "releaseNotes": "新增按需求联网比价和透明报价单，分档说明交付差异、成本、预计利润与首尾款。",
   "icon": "assets/icon.png",
   "settingsHtml": "settings.html",
   "setup": {
@@ -343,5 +344,14 @@
     "protocol": "json-rpc-stdio",
     "lifecycle": "on-demand",
     "idleTimeoutSeconds": 30
+  },
+  "skill": {
+    "items": [
+      {
+        "dir": "skills/quote-pricing",
+        "name": "quote-pricing",
+        "description": "客户发来需求、询价或变更范围时，用 joho-quote 联网对比近期同行报价，按难度与实际工时给出透明报价区间、各档理由、成本明细和付款安排。适用于论文辅导、开发、设计、视频等接单业务。"
+      }
+    ]
   }
 }

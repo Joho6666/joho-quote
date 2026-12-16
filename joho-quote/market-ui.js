@@ -18,8 +18,6 @@ async function queryMarket(service, provider, force) {
     Date.now() - cached.at < 86400000
   )
     return cached;
-  if (provider === "web")
-    throw Error("请先在聊天中查询并导入该模板的 Web Search 结果");
   const wake = await fetch("/wake");
   if (!wake.ok) throw Error("无法唤醒插件，请检查启用状态");
   return new Promise((resolve, reject) => {
